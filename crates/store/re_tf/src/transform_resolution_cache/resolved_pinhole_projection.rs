@@ -45,6 +45,15 @@ pub struct ResolvedPinholeProjectionCached {
     pub image_from_camera: components::PinholeProjection,
 
     pub resolution: Option<components::Resolution>,
+
+    /// Lens distortion model, or `None` if the camera is treated as an ideal pinhole.
+    ///
+    /// `distortion_model` and `distortion_coefficients` are always both `Some` or both `None`.
+    /// If the user logs only one of the two, the resolver warns once and zeros both fields out.
+    pub distortion_model: Option<components::DistortionModel>,
+
+    /// Lens distortion coefficients for the model selected by `distortion_model`.
+    pub distortion_coefficients: Option<components::DistortionCoefficients>,
 }
 
 impl SizeBytes for ResolvedPinholeProjectionCached {

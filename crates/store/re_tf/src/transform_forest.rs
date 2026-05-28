@@ -874,6 +874,8 @@ mod tests {
                         [50.0, 100.0],
                     ),
                 resolution: Some([100.0, 200.0].into()),
+                distortion_model: None,
+                distortion_coefficients: None,
             },
             view_coordinates: archetypes::Pinhole::DEFAULT_CAMERA_XYZ,
         }

@@ -95,7 +95,7 @@ pub fn atomic_component_set_for_instance_poses() -> &'static [ComponentIdentifie
 }
 
 pub fn atomic_component_set_for_pinhole_projection() -> &'static [ComponentIdentifier] {
-    static ATOMIC_COMPONENTS_FOR_PINHOLE_PROJECTION: OnceLock<[ComponentIdentifier; 4]> =
+    static ATOMIC_COMPONENTS_FOR_PINHOLE_PROJECTION: OnceLock<[ComponentIdentifier; 6]> =
         OnceLock::new();
 
     ATOMIC_COMPONENTS_FOR_PINHOLE_PROJECTION.get_or_init(|| {
@@ -106,6 +106,10 @@ pub fn atomic_component_set_for_pinhole_projection() -> &'static [ComponentIdent
             // Geometry
             archetypes::Pinhole::descriptor_image_from_camera().component,
             archetypes::Pinhole::descriptor_resolution().component,
+            // Lens distortion (both fields must be re-logged together or neither, since
+            // partial state means "fall back to ideal pinhole" — see plan).
+            archetypes::Pinhole::descriptor_distortion_model().component,
+            archetypes::Pinhole::descriptor_distortion_coefficients().component,
         ]
     })
 }
@@ -407,6 +411,10 @@ pub fn query_and_resolve_pinhole_projection_at_entity(
     let identifier_image_from_camera =
         archetypes::Pinhole::descriptor_image_from_camera().component;
     let identifier_resolution = archetypes::Pinhole::descriptor_resolution().component;
+    // Lens distortion
+    let identifier_distortion_model = archetypes::Pinhole::descriptor_distortion_model().component;
+    let identifier_distortion_coefficients =
+        archetypes::Pinhole::descriptor_distortion_coefficients().component;
 
     let storage_engine = entity_db.storage_engine();
     let Some((chunk, row_index)) =
@@ -430,12 +438,46 @@ pub fn query_and_resolve_pinhole_projection_at_entity(
         .component_mono::<components::Resolution>(identifier_resolution, row_index)
         .and_then(|v| v.ok());
 
+    // Distortion is fully optional. If both model and coefficients are present we resolve
+    // them; if only one is present we leave the model as `Invalid` and the coefficients as
+    // `None` (consumers warn_once and fall back to ideal pinhole — see plan).
+    let distortion_model_raw = chunk
+        .component_mono::<components::DistortionModel>(identifier_distortion_model, row_index)
+        .and_then(|v| v.ok());
+    let distortion_coefficients_raw = chunk
+        .component_mono::<components::DistortionCoefficients>(
+            identifier_distortion_coefficients,
+            row_index,
+        )
+        .and_then(|v| v.ok());
+    let (distortion_model, distortion_coefficients) =
+        match (distortion_model_raw, distortion_coefficients_raw) {
+            (Some(model), Some(coeffs)) => (Some(model), Some(coeffs)),
+            (Some(model), None) => {
+                re_log::warn_once!(
+                    "Pinhole at {entity_path} has distortion_model = {model:?} but no distortion_coefficients; \
+                     falling back to ideal pinhole."
+                );
+                (None, None)
+            }
+            (None, Some(_)) => {
+                re_log::warn_once!(
+                    "Pinhole at {entity_path} has distortion_coefficients but no distortion_model; \
+                     falling back to ideal pinhole."
+                );
+                (None, None)
+            }
+            (None, None) => (None, None),
+        };
+
     let parent = get_parent_frame(chunk, row_index, entity_path, identifier_parent_frame)?;
 
     Ok(ResolvedPinholeProjectionCached {
         parent,
         image_from_camera,
         resolution,
+        distortion_model,
+        distortion_coefficients,
     })
 }
 
