@@ -13,6 +13,7 @@ mod picking;
 mod picking_ui;
 mod picking_ui_pixel;
 mod pinhole;
+mod pinhole_distortion;
 mod pinhole_wrapper;
 mod proc_mesh;
 mod scene_bounding_boxes;
