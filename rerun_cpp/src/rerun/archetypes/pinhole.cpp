@@ -8,15 +8,23 @@
 namespace rerun::archetypes {
     Pinhole Pinhole::clear_fields() {
         auto archetype = Pinhole();
-        archetype.image_from_camera =
-            ComponentBatch::empty<rerun::components::PinholeProjection>(Descriptor_image_from_camera
-            )
-                .value_or_throw();
+        archetype.image_from_camera = ComponentBatch::empty<rerun::components::PinholeProjection>(
+                                          Descriptor_image_from_camera
+        )
+                                          .value_or_throw();
         archetype.resolution =
             ComponentBatch::empty<rerun::components::Resolution>(Descriptor_resolution)
                 .value_or_throw();
         archetype.camera_xyz =
             ComponentBatch::empty<rerun::components::ViewCoordinates>(Descriptor_camera_xyz)
+                .value_or_throw();
+        archetype.distortion_model =
+            ComponentBatch::empty<rerun::components::DistortionModel>(Descriptor_distortion_model)
+                .value_or_throw();
+        archetype.distortion_coefficients =
+            ComponentBatch::empty<rerun::components::DistortionCoefficients>(
+                Descriptor_distortion_coefficients
+            )
                 .value_or_throw();
         archetype.child_frame =
             ComponentBatch::empty<rerun::components::TransformFrameId>(Descriptor_child_frame)
@@ -39,7 +47,7 @@ namespace rerun::archetypes {
 
     Collection<ComponentColumn> Pinhole::columns(const Collection<uint32_t>& lengths_) {
         std::vector<ComponentColumn> columns;
-        columns.reserve(8);
+        columns.reserve(10);
         if (image_from_camera.has_value()) {
             columns.push_back(image_from_camera.value().partitioned(lengths_).value_or_throw());
         }
@@ -48,6 +56,14 @@ namespace rerun::archetypes {
         }
         if (camera_xyz.has_value()) {
             columns.push_back(camera_xyz.value().partitioned(lengths_).value_or_throw());
+        }
+        if (distortion_model.has_value()) {
+            columns.push_back(distortion_model.value().partitioned(lengths_).value_or_throw());
+        }
+        if (distortion_coefficients.has_value()) {
+            columns.push_back(
+                distortion_coefficients.value().partitioned(lengths_).value_or_throw()
+            );
         }
         if (child_frame.has_value()) {
             columns.push_back(child_frame.value().partitioned(lengths_).value_or_throw());
@@ -77,6 +93,12 @@ namespace rerun::archetypes {
         if (camera_xyz.has_value()) {
             return columns(std::vector<uint32_t>(camera_xyz.value().length(), 1));
         }
+        if (distortion_model.has_value()) {
+            return columns(std::vector<uint32_t>(distortion_model.value().length(), 1));
+        }
+        if (distortion_coefficients.has_value()) {
+            return columns(std::vector<uint32_t>(distortion_coefficients.value().length(), 1));
+        }
         if (child_frame.has_value()) {
             return columns(std::vector<uint32_t>(child_frame.value().length(), 1));
         }
@@ -103,7 +125,7 @@ namespace rerun {
     ) {
         using namespace archetypes;
         std::vector<ComponentBatch> cells;
-        cells.reserve(8);
+        cells.reserve(10);
 
         if (archetype.image_from_camera.has_value()) {
             cells.push_back(archetype.image_from_camera.value());
@@ -113,6 +135,12 @@ namespace rerun {
         }
         if (archetype.camera_xyz.has_value()) {
             cells.push_back(archetype.camera_xyz.value());
+        }
+        if (archetype.distortion_model.has_value()) {
+            cells.push_back(archetype.distortion_model.value());
+        }
+        if (archetype.distortion_coefficients.has_value()) {
+            cells.push_back(archetype.distortion_coefficients.value());
         }
         if (archetype.child_frame.has_value()) {
             cells.push_back(archetype.child_frame.value());

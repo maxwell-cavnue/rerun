@@ -3,7 +3,19 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, Any, cast
 
-from ..datatypes import Float32Like, Mat3x3Like, Rgba32Like, Utf8Like, Vec2D, Vec2DLike, ViewCoordinatesLike
+import numpy as np
+
+from ..components import DistortionModel, DistortionModelLike
+from ..datatypes import (
+    DistortionCoefficientsLike,
+    Float32Like,
+    Mat3x3Like,
+    Rgba32Like,
+    Utf8Like,
+    Vec2D,
+    Vec2DLike,
+    ViewCoordinatesLike,
+)
 from ..error_utils import _send_warning_or_raise, catch_and_log_exceptions
 
 if TYPE_CHECKING:
@@ -30,6 +42,8 @@ class PinholeExt:
         image_plane_distance: float | None = None,
         color: Rgba32Like | None = None,
         line_width: Float32Like | None = None,
+        distortion_model: DistortionModelLike | str | None = None,
+        distortion_coefficients: DistortionCoefficientsLike | None = None,
     ) -> None:
         """
         Create a new instance of the Pinhole archetype.
@@ -119,6 +133,16 @@ class PinholeExt:
             Color of the camera frustum lines in the 3D viewer.
         line_width:
             Width of the camera frustum lines in the 3D viewer.
+        distortion_model:
+            Lens distortion model. One of `"opencv_rational_polynomial"` (default when
+            `distortion_coefficients` is set) or `"kannala_brandt"`. Accepts either a string
+            or a [`components.DistortionModel`][rerun.components.DistortionModel] value.
+        distortion_coefficients:
+            Lens distortion coefficients in OpenCV order:
+            `[k1, k2, p1, p2, k3, k4, k5, k6, s1, s2, s3, s4]`. Shorter inputs (4 / 5 / 8
+            elements) are zero-padded. Length 14 (tilt-corrected OpenCV) is not yet
+            supported. See [`Pinhole.from_opencv_calibration`][rerun.archetypes.Pinhole.from_opencv_calibration]
+            for a convenience constructor that accepts `cv2.calibrateCamera` output directly.
 
         """
 
@@ -182,10 +206,48 @@ class PinholeExt:
                 if fov_y is not None or aspect_ratio is not None:
                     _send_warning_or_raise("Both image_from_camera and fov_y or aspect_ratio set", 1)
 
+            # Normalise distortion parameters: zero-pad shorter coefficient arrays into the
+            # canonical 12-slot OpenCV layout, and infer the model when only coefficients
+            # are provided.
+            if distortion_coefficients is not None:
+                arr = np.asarray(distortion_coefficients, dtype=np.float32).flatten()
+                n = arr.size
+                if n == 14:
+                    raise NotImplementedError(
+                        "14-coefficient OpenCV distortion (tilt-corrected, tau_x/tau_y) is not yet supported.",
+                    )
+                if n not in (4, 5, 8, 12):
+                    raise ValueError(
+                        f"distortion_coefficients must have 4, 5, 8, or 12 elements (got {n}).",
+                    )
+                padded = np.zeros(12, dtype=np.float32)
+                if n == 4 and (distortion_model is None or self._coerce_distortion_model(distortion_model) == DistortionModel.KannalaBrandt):
+                    # Kannala-Brandt fisheye lives in the first 4 slots
+                    padded[:4] = arr
+                    if distortion_model is None:
+                        distortion_model = DistortionModel.KannalaBrandt
+                elif n == 4:
+                    # OpenCV (k1, k2, p1, p2)
+                    padded[:4] = arr
+                elif n == 5:
+                    # OpenCV plumb_bob (k1, k2, p1, p2, k3)
+                    padded[:4] = arr[:4]
+                    padded[4] = arr[4]
+                elif n == 8:
+                    # OpenCV rational_polynomial (k1, k2, p1, p2, k3, k4, k5, k6)
+                    padded[:8] = arr
+                else:
+                    padded = arr
+                distortion_coefficients = padded
+                if distortion_model is None:
+                    distortion_model = DistortionModel.OpenCvRationalPolynomial
+
             self.__attrs_init__(
                 image_from_camera=image_from_camera,
                 resolution=resolution,
                 camera_xyz=camera_xyz,
+                distortion_model=distortion_model,
+                distortion_coefficients=distortion_coefficients,
                 child_frame=child_frame,
                 parent_frame=parent_frame,
                 image_plane_distance=image_plane_distance,
@@ -195,3 +257,74 @@ class PinholeExt:
             return
 
         self.__attrs_clear__()
+
+    @staticmethod
+    def _coerce_distortion_model(model: DistortionModelLike | str) -> DistortionModel:
+        """Map a string alias (e.g. ``"opencv_rational_polynomial"``) to a [`DistortionModel`][rerun.components.DistortionModel] value."""
+        if isinstance(model, str):
+            aliases = {
+                "opencv_rational_polynomial": DistortionModel.OpenCvRationalPolynomial,
+                "rational_polynomial": DistortionModel.OpenCvRationalPolynomial,
+                "plumb_bob": DistortionModel.OpenCvRationalPolynomial,
+                "brown_conrady": DistortionModel.OpenCvRationalPolynomial,
+                "kannala_brandt": DistortionModel.KannalaBrandt,
+                "fisheye": DistortionModel.KannalaBrandt,
+                "equidistant": DistortionModel.KannalaBrandt,
+            }
+            key = model.lower()
+            if key not in aliases:
+                raise ValueError(
+                    f"Unknown distortion model {model!r}. Expected one of: {sorted(aliases.keys())}.",
+                )
+            return aliases[key]
+        return DistortionModel(model)  # type: ignore[arg-type]
+
+    @classmethod
+    def from_opencv_calibration(
+        cls: Any,
+        *,
+        camera_matrix: npt.ArrayLike,
+        dist_coeffs: npt.ArrayLike,
+        image_size: tuple[int, int],
+        distortion_model: DistortionModelLike | str | None = None,
+        camera_xyz: ViewCoordinatesLike | None = None,
+        **kwargs: Any,
+    ) -> Any:
+        """
+        Construct a Pinhole archetype from `cv2.calibrateCamera` output.
+
+        Parameters
+        ----------
+        camera_matrix:
+            The 3x3 intrinsic matrix `K` as returned by `cv2.calibrateCamera`.
+        dist_coeffs:
+            The distortion coefficients `D` as returned by `cv2.calibrateCamera`. Accepted
+            lengths: 4 (Kannala-Brandt fisheye, unless `distortion_model` overrides),
+            5 (OpenCV plumb_bob), 8 (OpenCV rational_polynomial), 12 (full OpenCV).
+        image_size:
+            `(width, height)` of the calibrated image in pixels — same `imageSize` you
+            passed to `cv2.calibrateCamera`.
+        distortion_model:
+            Optional override for the model selection. Defaults to:
+
+            - `KannalaBrandt` when `dist_coeffs` has 4 elements,
+            - `OpenCvRationalPolynomial` for 5/8/12 elements.
+        camera_xyz:
+            See [`Pinhole.__init__`][rerun.archetypes.Pinhole].
+        **kwargs:
+            Forwarded to `Pinhole(...)` for any additional optional fields
+            (`color`, `line_width`, `image_plane_distance`, ...).
+        """
+        K = np.asarray(camera_matrix, dtype=np.float32)
+        if K.shape != (3, 3):
+            raise ValueError(f"camera_matrix must be 3x3, got shape {K.shape}.")
+        D = np.asarray(dist_coeffs, dtype=np.float32).flatten()
+        width, height = image_size
+        return cls(
+            image_from_camera=K,
+            resolution=[float(width), float(height)],
+            distortion_coefficients=D,
+            distortion_model=distortion_model,
+            camera_xyz=camera_xyz,
+            **kwargs,
+        )

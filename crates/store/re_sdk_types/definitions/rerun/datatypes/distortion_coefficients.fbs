@@ -1,0 +1,36 @@
+namespace rerun.datatypes;
+
+// ---
+
+/// Lens distortion coefficients in OpenCV order.
+///
+/// A flat list of twelve coefficients used to describe lens distortion for
+/// the camera models supported by Rerun. The exact interpretation depends on
+/// the associated [components.DistortionModel].
+///
+/// The coefficient order matches OpenCV's `cv::projectPoints`:
+/// ```text
+/// [k1, k2, p1, p2, k3, k4, k5, k6, s1, s2, s3, s4]
+///   0   1   2   3   4   5   6   7   8   9  10  11
+/// ```
+///
+/// For the OpenCV rational polynomial model all twelve slots are used.
+/// Brown-Conrady (`plumb_bob`) is a subset with `k4..k6` and `s1..s4` set to zero.
+/// For the Kannala-Brandt (fisheye) model only the first four slots
+/// `[k1, k2, k3, k4]` are used; the remaining slots are zero.
+/// See [components.DistortionModel] for the model selector.
+///
+/// \py Construction accepts a NumPy array, a Python list, or a sequence of floats.
+/// \py Shorter inputs are zero-padded to length 12. See the convenience
+/// \py constructors on [`Pinhole`][rerun.archetypes.Pinhole] for higher-level helpers.
+struct DistortionCoefficients (
+  "attr.arrow.transparent",
+  "attr.python.aliases": "npt.NDArray[Any] | npt.ArrayLike | Sequence[float]",
+  "attr.python.array_aliases": "npt.NDArray[Any] | Sequence[Sequence[float]] | Sequence[float]",
+  "attr.rust.derive": "Default, Copy, PartialEq, PartialOrd, bytemuck::Pod, bytemuck::Zeroable",
+  "attr.rust.repr": "transparent",
+  "attr.rust.tuple_struct"
+) {
+  /// Twelve distortion coefficients in OpenCV order.
+  coefficients: [float32: 12] (order: 100);
+}

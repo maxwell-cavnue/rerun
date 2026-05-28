@@ -20,6 +20,8 @@ directly without needing a [`archetypes.CoordinateFrame`](https://rerun.io/docs/
 
 ### Optional
 * `camera_xyz`: [`ViewCoordinates`](../components/view_coordinates.md)
+* `distortion_model`: [`DistortionModel`](../components/distortion_model.md)
+* `distortion_coefficients`: [`DistortionCoefficients`](../components/distortion_coefficients.md)
 * `child_frame`: [`TransformFrameId`](../components/transform_frame_id.md)
 * `parent_frame`: [`TransformFrameId`](../components/transform_frame_id.md)
 * `image_plane_distance`: [`ImagePlaneDistance`](../components/image_plane_distance.md)

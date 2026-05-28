@@ -31,6 +31,8 @@ from .color import Color, ColorBatch
 from .colormap import Colormap, ColormapArrayLike, ColormapBatch, ColormapLike
 from .count import Count, CountBatch
 from .depth_meter import DepthMeter, DepthMeterBatch
+from .distortion_coefficients import DistortionCoefficients, DistortionCoefficientsBatch
+from .distortion_model import DistortionModel, DistortionModelArrayLike, DistortionModelBatch, DistortionModelLike
 from .draw_order import DrawOrder, DrawOrderBatch
 from .entity_path import EntityPath, EntityPathBatch
 from .fill_mode import FillMode, FillModeArrayLike, FillModeBatch, FillModeLike
@@ -155,6 +157,12 @@ __all__ = [
     "CountBatch",
     "DepthMeter",
     "DepthMeterBatch",
+    "DistortionCoefficients",
+    "DistortionCoefficientsBatch",
+    "DistortionModel",
+    "DistortionModelArrayLike",
+    "DistortionModelBatch",
+    "DistortionModelLike",
     "DrawOrder",
     "DrawOrderBatch",
     "EntityPath",

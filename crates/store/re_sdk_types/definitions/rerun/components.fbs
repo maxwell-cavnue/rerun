@@ -14,6 +14,8 @@ include "./components/color.fbs";
 include "./components/colormap.fbs";
 include "./components/count.fbs";
 include "./components/depth_meter.fbs";
+include "./components/distortion_coefficients.fbs";
+include "./components/distortion_model.fbs";
 include "./components/draw_order.fbs";
 include "./components/entity_path.fbs";
 include "./components/fill_mode.fbs";

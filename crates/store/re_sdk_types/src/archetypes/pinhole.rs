@@ -157,6 +157,26 @@ pub struct Pinhole {
     /// but will be re-oriented to project along the forward axis of the `camera_xyz` argument.
     pub camera_xyz: Option<SerializedComponentBatch>,
 
+    /// Lens distortion model to apply when rendering the camera's image.
+    ///
+    /// If specified together with `distortion_coefficients`, the viewer rectifies the
+    /// camera image into a virtual pinhole frame at draw time. If either field is missing
+    /// the camera is treated as an ideal pinhole.
+    ///
+    /// See also [`components::DistortionModel`][crate::components::DistortionModel] for the supported models.
+    ///
+    /// Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
+    pub distortion_model: Option<SerializedComponentBatch>,
+
+    /// Distortion coefficients for the model selected by `distortion_model`.
+    ///
+    /// Interpretation depends on `distortion_model`. See [`datatypes::DistortionCoefficients`][crate::datatypes::DistortionCoefficients]
+    /// for the canonical coefficient order. Coefficients shorter than 12 floats should be
+    /// zero-padded on the SDK side (see `Pinhole.from_opencv_calibration` in Python).
+    ///
+    /// Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
+    pub distortion_coefficients: Option<SerializedComponentBatch>,
+
     /// The child frame this transform transforms from.
     ///
     /// The entity at which the transform relationship of any given child frame is specified mustn't change over time, but is allowed to be different for static time.
@@ -230,6 +250,30 @@ impl Pinhole {
         }
     }
 
+    /// Returns the [`ComponentDescriptor`] for [`Self::distortion_model`].
+    ///
+    /// The corresponding component is [`crate::components::DistortionModel`].
+    #[inline]
+    pub fn descriptor_distortion_model() -> ComponentDescriptor {
+        ComponentDescriptor {
+            archetype: Some("rerun.archetypes.Pinhole".into()),
+            component: "Pinhole:distortion_model".into(),
+            component_type: Some("rerun.components.DistortionModel".into()),
+        }
+    }
+
+    /// Returns the [`ComponentDescriptor`] for [`Self::distortion_coefficients`].
+    ///
+    /// The corresponding component is [`crate::components::DistortionCoefficients`].
+    #[inline]
+    pub fn descriptor_distortion_coefficients() -> ComponentDescriptor {
+        ComponentDescriptor {
+            archetype: Some("rerun.archetypes.Pinhole".into()),
+            component: "Pinhole:distortion_coefficients".into(),
+            component_type: Some("rerun.components.DistortionCoefficients".into()),
+        }
+    }
+
     /// Returns the [`ComponentDescriptor`] for [`Self::child_frame`].
     ///
     /// The corresponding component is [`crate::components::TransformFrameId`].
@@ -297,10 +341,12 @@ static REQUIRED_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 1usize]> =
 static RECOMMENDED_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 1usize]> =
     std::sync::LazyLock::new(|| [Pinhole::descriptor_resolution()]);
 
-static OPTIONAL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 6usize]> =
+static OPTIONAL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 8usize]> =
     std::sync::LazyLock::new(|| {
         [
             Pinhole::descriptor_camera_xyz(),
+            Pinhole::descriptor_distortion_model(),
+            Pinhole::descriptor_distortion_coefficients(),
             Pinhole::descriptor_child_frame(),
             Pinhole::descriptor_parent_frame(),
             Pinhole::descriptor_image_plane_distance(),
@@ -309,12 +355,14 @@ static OPTIONAL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 6usize]> =
         ]
     });
 
-static ALL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 8usize]> =
+static ALL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 10usize]> =
     std::sync::LazyLock::new(|| {
         [
             Pinhole::descriptor_image_from_camera(),
             Pinhole::descriptor_resolution(),
             Pinhole::descriptor_camera_xyz(),
+            Pinhole::descriptor_distortion_model(),
+            Pinhole::descriptor_distortion_coefficients(),
             Pinhole::descriptor_child_frame(),
             Pinhole::descriptor_parent_frame(),
             Pinhole::descriptor_image_plane_distance(),
@@ -324,8 +372,8 @@ static ALL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 8usize]> =
     });
 
 impl Pinhole {
-    /// The total number of components in the archetype: 1 required, 1 recommended, 6 optional
-    pub const NUM_COMPONENTS: usize = 8usize;
+    /// The total number of components in the archetype: 1 required, 1 recommended, 8 optional
+    pub const NUM_COMPONENTS: usize = 10usize;
 }
 
 impl ::re_types_core::Archetype for Pinhole {
@@ -381,6 +429,19 @@ impl ::re_types_core::Archetype for Pinhole {
             .map(|array| {
                 SerializedComponentBatch::new(array.clone(), Self::descriptor_camera_xyz())
             });
+        let distortion_model = arrays_by_descr
+            .get(&Self::descriptor_distortion_model())
+            .map(|array| {
+                SerializedComponentBatch::new(array.clone(), Self::descriptor_distortion_model())
+            });
+        let distortion_coefficients = arrays_by_descr
+            .get(&Self::descriptor_distortion_coefficients())
+            .map(|array| {
+                SerializedComponentBatch::new(
+                    array.clone(),
+                    Self::descriptor_distortion_coefficients(),
+                )
+            });
         let child_frame = arrays_by_descr
             .get(&Self::descriptor_child_frame())
             .map(|array| {
@@ -411,6 +472,8 @@ impl ::re_types_core::Archetype for Pinhole {
             image_from_camera,
             resolution,
             camera_xyz,
+            distortion_model,
+            distortion_coefficients,
             child_frame,
             parent_frame,
             image_plane_distance,
@@ -428,6 +491,8 @@ impl ::re_types_core::AsComponents for Pinhole {
             self.image_from_camera.clone(),
             self.resolution.clone(),
             self.camera_xyz.clone(),
+            self.distortion_model.clone(),
+            self.distortion_coefficients.clone(),
             self.child_frame.clone(),
             self.parent_frame.clone(),
             self.image_plane_distance.clone(),
@@ -460,6 +525,8 @@ impl Pinhole {
             ),
             resolution: None,
             camera_xyz: None,
+            distortion_model: None,
+            distortion_coefficients: None,
             child_frame: None,
             parent_frame: None,
             image_plane_distance: None,
@@ -490,6 +557,14 @@ impl Pinhole {
             camera_xyz: Some(SerializedComponentBatch::new(
                 crate::components::ViewCoordinates::arrow_empty(),
                 Self::descriptor_camera_xyz(),
+            )),
+            distortion_model: Some(SerializedComponentBatch::new(
+                crate::components::DistortionModel::arrow_empty(),
+                Self::descriptor_distortion_model(),
+            )),
+            distortion_coefficients: Some(SerializedComponentBatch::new(
+                crate::components::DistortionCoefficients::arrow_empty(),
+                Self::descriptor_distortion_coefficients(),
             )),
             child_frame: Some(SerializedComponentBatch::new(
                 crate::components::TransformFrameId::arrow_empty(),
@@ -542,6 +617,14 @@ impl Pinhole {
             self.camera_xyz
                 .map(|camera_xyz| camera_xyz.partitioned(_lengths.clone()))
                 .transpose()?,
+            self.distortion_model
+                .map(|distortion_model| distortion_model.partitioned(_lengths.clone()))
+                .transpose()?,
+            self.distortion_coefficients
+                .map(|distortion_coefficients| {
+                    distortion_coefficients.partitioned(_lengths.clone())
+                })
+                .transpose()?,
             self.child_frame
                 .map(|child_frame| child_frame.partitioned(_lengths.clone()))
                 .transpose()?,
@@ -572,6 +655,9 @@ impl Pinhole {
         let len_image_from_camera = self.image_from_camera.as_ref().map(|b| b.array.len());
         let len_resolution = self.resolution.as_ref().map(|b| b.array.len());
         let len_camera_xyz = self.camera_xyz.as_ref().map(|b| b.array.len());
+        let len_distortion_model = self.distortion_model.as_ref().map(|b| b.array.len());
+        let len_distortion_coefficients =
+            self.distortion_coefficients.as_ref().map(|b| b.array.len());
         let len_child_frame = self.child_frame.as_ref().map(|b| b.array.len());
         let len_parent_frame = self.parent_frame.as_ref().map(|b| b.array.len());
         let len_image_plane_distance = self.image_plane_distance.as_ref().map(|b| b.array.len());
@@ -581,6 +667,8 @@ impl Pinhole {
             .or(len_image_from_camera)
             .or(len_resolution)
             .or(len_camera_xyz)
+            .or(len_distortion_model)
+            .or(len_distortion_coefficients)
             .or(len_child_frame)
             .or(len_parent_frame)
             .or(len_image_plane_distance)
@@ -692,6 +780,76 @@ impl Pinhole {
         camera_xyz: impl IntoIterator<Item = impl Into<crate::components::ViewCoordinates>>,
     ) -> Self {
         self.camera_xyz = try_serialize_field(Self::descriptor_camera_xyz(), camera_xyz);
+        self
+    }
+
+    /// Lens distortion model to apply when rendering the camera's image.
+    ///
+    /// If specified together with `distortion_coefficients`, the viewer rectifies the
+    /// camera image into a virtual pinhole frame at draw time. If either field is missing
+    /// the camera is treated as an ideal pinhole.
+    ///
+    /// See also [`components::DistortionModel`][crate::components::DistortionModel] for the supported models.
+    ///
+    /// Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
+    #[inline]
+    pub fn with_distortion_model(
+        mut self,
+        distortion_model: impl Into<crate::components::DistortionModel>,
+    ) -> Self {
+        self.distortion_model =
+            try_serialize_field(Self::descriptor_distortion_model(), [distortion_model]);
+        self
+    }
+
+    /// This method makes it possible to pack multiple [`crate::components::DistortionModel`] in a single component batch.
+    ///
+    /// This only makes sense when used in conjunction with [`Self::columns`]. [`Self::with_distortion_model`] should
+    /// be used when logging a single row's worth of data.
+    #[inline]
+    pub fn with_many_distortion_model(
+        mut self,
+        distortion_model: impl IntoIterator<Item = impl Into<crate::components::DistortionModel>>,
+    ) -> Self {
+        self.distortion_model =
+            try_serialize_field(Self::descriptor_distortion_model(), distortion_model);
+        self
+    }
+
+    /// Distortion coefficients for the model selected by `distortion_model`.
+    ///
+    /// Interpretation depends on `distortion_model`. See [`datatypes::DistortionCoefficients`][crate::datatypes::DistortionCoefficients]
+    /// for the canonical coefficient order. Coefficients shorter than 12 floats should be
+    /// zero-padded on the SDK side (see `Pinhole.from_opencv_calibration` in Python).
+    ///
+    /// Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
+    #[inline]
+    pub fn with_distortion_coefficients(
+        mut self,
+        distortion_coefficients: impl Into<crate::components::DistortionCoefficients>,
+    ) -> Self {
+        self.distortion_coefficients = try_serialize_field(
+            Self::descriptor_distortion_coefficients(),
+            [distortion_coefficients],
+        );
+        self
+    }
+
+    /// This method makes it possible to pack multiple [`crate::components::DistortionCoefficients`] in a single component batch.
+    ///
+    /// This only makes sense when used in conjunction with [`Self::columns`]. [`Self::with_distortion_coefficients`] should
+    /// be used when logging a single row's worth of data.
+    #[inline]
+    pub fn with_many_distortion_coefficients(
+        mut self,
+        distortion_coefficients: impl IntoIterator<
+            Item = impl Into<crate::components::DistortionCoefficients>,
+        >,
+    ) -> Self {
+        self.distortion_coefficients = try_serialize_field(
+            Self::descriptor_distortion_coefficients(),
+            distortion_coefficients,
+        );
         self
     }
 
@@ -837,6 +995,8 @@ impl ::re_byte_size::SizeBytes for Pinhole {
         self.image_from_camera.heap_size_bytes()
             + self.resolution.heap_size_bytes()
             + self.camera_xyz.heap_size_bytes()
+            + self.distortion_model.heap_size_bytes()
+            + self.distortion_coefficients.heap_size_bytes()
             + self.child_frame.heap_size_bytes()
             + self.parent_frame.heap_size_bytes()
             + self.image_plane_distance.heap_size_bytes()

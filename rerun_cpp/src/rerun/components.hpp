@@ -16,6 +16,8 @@
 #include "components/colormap.hpp"
 #include "components/count.hpp"
 #include "components/depth_meter.hpp"
+#include "components/distortion_coefficients.hpp"
+#include "components/distortion_model.hpp"
 #include "components/draw_order.hpp"
 #include "components/entity_path.hpp"
 #include "components/fill_mode.hpp"

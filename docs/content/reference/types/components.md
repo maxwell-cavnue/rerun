@@ -27,6 +27,8 @@ on [Entities and Components](../../concepts/logging-and-ingestion/entity-compone
 * [`Colormap`](components/colormap.md): Colormap for mapping scalar values within a given range to a color.
 * [`Count`](components/count.md): A generic count value.
 * [`DepthMeter`](components/depth_meter.md): The world->depth map scaling factor.
+* [`DistortionCoefficients`](components/distortion_coefficients.md): Distortion coefficients describing how a real lens deviates from an ideal pinhole.
+* [`DistortionModel`](components/distortion_model.md): Specifies which lens distortion model a [`components.DistortionCoefficients`](https://rerun.io/docs/reference/types/components/distortion_coefficients) is using.
 * [`DrawOrder`](components/draw_order.md): Draw order of 2D elements. Higher values are drawn on top of lower values.
 * [`EntityPath`](components/entity_path.md): A path to an entity, usually to reference some data that is part of the target entity.
 * [`FillMode`](components/fill_mode.md): How a geometric shape is drawn and colored.

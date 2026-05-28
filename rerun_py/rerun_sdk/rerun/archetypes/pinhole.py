@@ -110,6 +110,8 @@ class Pinhole(PinholeExt, Archetype, VisualizableArchetype):
             image_from_camera=None,
             resolution=None,
             camera_xyz=None,
+            distortion_model=None,
+            distortion_coefficients=None,
             child_frame=None,
             parent_frame=None,
             image_plane_distance=None,
@@ -132,6 +134,8 @@ class Pinhole(PinholeExt, Archetype, VisualizableArchetype):
         image_from_camera: datatypes.Mat3x3Like | None = None,
         resolution: datatypes.Vec2DLike | None = None,
         camera_xyz: datatypes.ViewCoordinatesLike | None = None,
+        distortion_model: components.DistortionModelLike | None = None,
+        distortion_coefficients: datatypes.DistortionCoefficientsLike | None = None,
         child_frame: datatypes.Utf8Like | None = None,
         parent_frame: datatypes.Utf8Like | None = None,
         image_plane_distance: datatypes.Float32Like | None = None,
@@ -188,6 +192,24 @@ class Pinhole(PinholeExt, Archetype, VisualizableArchetype):
 
             The pinhole matrix (the `image_from_camera` argument) always project along the third (Z) axis,
             but will be re-oriented to project along the forward axis of the `camera_xyz` argument.
+        distortion_model:
+            Lens distortion model to apply when rendering the camera's image.
+
+            If specified together with `distortion_coefficients`, the viewer rectifies the
+            camera image into a virtual pinhole frame at draw time. If either field is missing
+            the camera is treated as an ideal pinhole.
+
+            See also [`components.DistortionModel`][rerun.components.DistortionModel] for the supported models.
+
+            Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
+        distortion_coefficients:
+            Distortion coefficients for the model selected by `distortion_model`.
+
+            Interpretation depends on `distortion_model`. See [`datatypes.DistortionCoefficients`][rerun.datatypes.DistortionCoefficients]
+            for the canonical coefficient order. Coefficients shorter than 12 floats should be
+            zero-padded on the SDK side (see `Pinhole.from_opencv_calibration` in Python).
+
+            Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
         child_frame:
             The child frame this transform transforms from.
 
@@ -227,6 +249,8 @@ class Pinhole(PinholeExt, Archetype, VisualizableArchetype):
                 "image_from_camera": image_from_camera,
                 "resolution": resolution,
                 "camera_xyz": camera_xyz,
+                "distortion_model": distortion_model,
+                "distortion_coefficients": distortion_coefficients,
                 "child_frame": child_frame,
                 "parent_frame": parent_frame,
                 "image_plane_distance": image_plane_distance,
@@ -270,6 +294,22 @@ class Pinhole(PinholeExt, Archetype, VisualizableArchetype):
             "Pinhole:camera_xyz",
             archetype=Pinhole.NAME,
             component_type=components.ViewCoordinatesBatch._COMPONENT_TYPE,
+        )
+
+    @staticmethod
+    def descriptor_distortion_model() -> ComponentDescriptor:
+        return ComponentDescriptor(
+            "Pinhole:distortion_model",
+            archetype=Pinhole.NAME,
+            component_type=components.DistortionModelBatch._COMPONENT_TYPE,
+        )
+
+    @staticmethod
+    def descriptor_distortion_coefficients() -> ComponentDescriptor:
+        return ComponentDescriptor(
+            "Pinhole:distortion_coefficients",
+            archetype=Pinhole.NAME,
+            component_type=components.DistortionCoefficientsBatch._COMPONENT_TYPE,
         )
 
     @staticmethod
@@ -319,6 +359,8 @@ class Pinhole(PinholeExt, Archetype, VisualizableArchetype):
         image_from_camera: datatypes.Mat3x3ArrayLike | None = None,
         resolution: datatypes.Vec2DArrayLike | None = None,
         camera_xyz: datatypes.ViewCoordinatesArrayLike | None = None,
+        distortion_model: components.DistortionModelArrayLike | None = None,
+        distortion_coefficients: datatypes.DistortionCoefficientsArrayLike | None = None,
         child_frame: datatypes.Utf8ArrayLike | None = None,
         parent_frame: datatypes.Utf8ArrayLike | None = None,
         image_plane_distance: datatypes.Float32ArrayLike | None = None,
@@ -378,6 +420,24 @@ class Pinhole(PinholeExt, Archetype, VisualizableArchetype):
 
             The pinhole matrix (the `image_from_camera` argument) always project along the third (Z) axis,
             but will be re-oriented to project along the forward axis of the `camera_xyz` argument.
+        distortion_model:
+            Lens distortion model to apply when rendering the camera's image.
+
+            If specified together with `distortion_coefficients`, the viewer rectifies the
+            camera image into a virtual pinhole frame at draw time. If either field is missing
+            the camera is treated as an ideal pinhole.
+
+            See also [`components.DistortionModel`][rerun.components.DistortionModel] for the supported models.
+
+            Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
+        distortion_coefficients:
+            Distortion coefficients for the model selected by `distortion_model`.
+
+            Interpretation depends on `distortion_model`. See [`datatypes.DistortionCoefficients`][rerun.datatypes.DistortionCoefficients]
+            for the canonical coefficient order. Coefficients shorter than 12 floats should be
+            zero-padded on the SDK side (see `Pinhole.from_opencv_calibration` in Python).
+
+            Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
         child_frame:
             The child frame this transform transforms from.
 
@@ -417,6 +477,8 @@ class Pinhole(PinholeExt, Archetype, VisualizableArchetype):
                 image_from_camera=image_from_camera,
                 resolution=resolution,
                 camera_xyz=camera_xyz,
+                distortion_model=distortion_model,
+                distortion_coefficients=distortion_coefficients,
                 child_frame=child_frame,
                 parent_frame=parent_frame,
                 image_plane_distance=image_plane_distance,
@@ -432,6 +494,8 @@ class Pinhole(PinholeExt, Archetype, VisualizableArchetype):
             "Pinhole:image_from_camera": image_from_camera,
             "Pinhole:resolution": resolution,
             "Pinhole:camera_xyz": camera_xyz,
+            "Pinhole:distortion_model": distortion_model,
+            "Pinhole:distortion_coefficients": distortion_coefficients,
             "Pinhole:child_frame": child_frame,
             "Pinhole:parent_frame": parent_frame,
             "Pinhole:image_plane_distance": image_plane_distance,
@@ -532,6 +596,38 @@ class Pinhole(PinholeExt, Archetype, VisualizableArchetype):
     #
     # The pinhole matrix (the `image_from_camera` argument) always project along the third (Z) axis,
     # but will be re-oriented to project along the forward axis of the `camera_xyz` argument.
+    #
+    # (Docstring intentionally commented out to hide this field from the docs)
+
+    distortion_model: components.DistortionModelBatch | None = field(
+        metadata={"component": True},
+        default=None,
+        converter=components.DistortionModelBatch._converter,  # type: ignore[misc]
+    )
+    # Lens distortion model to apply when rendering the camera's image.
+    #
+    # If specified together with `distortion_coefficients`, the viewer rectifies the
+    # camera image into a virtual pinhole frame at draw time. If either field is missing
+    # the camera is treated as an ideal pinhole.
+    #
+    # See also [`components.DistortionModel`][rerun.components.DistortionModel] for the supported models.
+    #
+    # Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
+    #
+    # (Docstring intentionally commented out to hide this field from the docs)
+
+    distortion_coefficients: components.DistortionCoefficientsBatch | None = field(
+        metadata={"component": True},
+        default=None,
+        converter=components.DistortionCoefficientsBatch._converter,  # type: ignore[misc]
+    )
+    # Distortion coefficients for the model selected by `distortion_model`.
+    #
+    # Interpretation depends on `distortion_model`. See [`datatypes.DistortionCoefficients`][rerun.datatypes.DistortionCoefficients]
+    # for the canonical coefficient order. Coefficients shorter than 12 floats should be
+    # zero-padded on the SDK side (see `Pinhole.from_opencv_calibration` in Python).
+    #
+    # Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 

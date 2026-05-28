@@ -789,6 +789,28 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
             },
         ),
         (
+            <DistortionCoefficients as Component>::name(),
+            ComponentReflection {
+                docstring_md: "Distortion coefficients describing how a real lens deviates from an ideal pinhole.\n\nThe semantic of each coefficient depends on the accompanying [`components.DistortionModel`](https://rerun.io/docs/reference/types/components/distortion_model).\nSee [`datatypes.DistortionCoefficients`](https://rerun.io/docs/reference/types/datatypes/distortion_coefficients) for the coefficient layout.\n\nTypically logged on the same entity as the [`archetypes.Pinhole`](https://rerun.io/docs/reference/types/archetypes/pinhole) archetype together\nwith a [`components.DistortionModel`](https://rerun.io/docs/reference/types/components/distortion_model).",
+                deprecation_summary: None,
+                custom_placeholder: None,
+                datatype: DistortionCoefficients::arrow_datatype(),
+                is_enum: false,
+                verify_arrow_array: DistortionCoefficients::verify_arrow_array,
+            },
+        ),
+        (
+            <DistortionModel as Component>::name(),
+            ComponentReflection {
+                docstring_md: "Specifies which lens distortion model a [`components.DistortionCoefficients`](https://rerun.io/docs/reference/types/components/distortion_coefficients) is using.\n\nUsed in combination with [`archetypes.Pinhole`](https://rerun.io/docs/reference/types/archetypes/pinhole) to model real-world cameras whose lenses\ndeviate from an ideal pinhole.\n\nIf neither `distortion_model` nor `distortion_coefficients` is set on an [`archetypes.Pinhole`](https://rerun.io/docs/reference/types/archetypes/pinhole),\nthe camera is assumed to be an ideal pinhole (no distortion). If both are set, the viewer\nrenders the image rectified into the virtual pinhole's frame.",
+                deprecation_summary: None,
+                custom_placeholder: Some(DistortionModel::default().to_arrow()?),
+                datatype: DistortionModel::arrow_datatype(),
+                is_enum: true,
+                verify_arrow_array: DistortionModel::verify_arrow_array,
+            },
+        ),
+        (
             <DrawOrder as Component>::name(),
             ComponentReflection {
                 docstring_md: "Draw order of 2D elements. Higher values are drawn on top of lower values.\n\nAn entity can have only a single draw order component.\nWithin an entity draw order is governed by the order of the components.\n\nDraw order for entities with the same draw order is generally undefined.",
@@ -3152,6 +3174,20 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         display_name: "Camera xyz",
                         component_type: "rerun.components.ViewCoordinates".into(),
                         docstring_md: "Sets the view coordinates for the camera.\n\nAll common values are available as constants on the [`components.ViewCoordinates`](https://rerun.io/docs/reference/types/components/view_coordinates) class.\n\nThe default is `ViewCoordinates::RDF`, i.e. X=Right, Y=Down, Z=Forward, and this is also the recommended setting.\nThis means that the camera frustum will point along the positive Z axis of the parent space,\nand the cameras \"up\" direction will be along the negative Y axis of the parent space.\n\nThe camera frustum will point whichever axis is set to `F` (or the opposite of `B`).\nWhen logging a depth image under this entity, this is the direction the point cloud will be projected.\nWith `RDF`, the default forward is +Z.\n\nThe frustum's \"up\" direction will be whichever axis is set to `U` (or the opposite of `D`).\nThis will match the negative Y direction of pixel space (all images are assumed to have xyz=RDF).\nWith `RDF`, the default is up is -Y.\n\nThe frustum's \"right\" direction will be whichever axis is set to `R` (or the opposite of `L`).\nThis will match the positive X direction of pixel space (all images are assumed to have xyz=RDF).\nWith `RDF`, the default right is +x.\n\nOther common formats are `RUB` (X=Right, Y=Up, Z=Back) and `FLU` (X=Forward, Y=Left, Z=Up).\n\nNOTE: setting this to something else than `RDF` (the default) will change the orientation of the camera frustum,\nand make the pinhole matrix not match up with the coordinate system of the pinhole entity.\n\nThe pinhole matrix (the `image_from_camera` argument) always project along the third (Z) axis,\nbut will be re-oriented to project along the forward axis of the `camera_xyz` argument.",
+                        flags: ArchetypeFieldFlags::empty(),
+                    },
+                    ArchetypeFieldReflection {
+                        name: "distortion_model",
+                        display_name: "Distortion model",
+                        component_type: "rerun.components.DistortionModel".into(),
+                        docstring_md: "Lens distortion model to apply when rendering the camera's image.\n\nIf specified together with `distortion_coefficients`, the viewer rectifies the\ncamera image into a virtual pinhole frame at draw time. If either field is missing\nthe camera is treated as an ideal pinhole.\n\nSee also [`components.DistortionModel`](https://rerun.io/docs/reference/types/components/distortion_model) for the supported models.\n\nAny update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.",
+                        flags: ArchetypeFieldFlags::empty(),
+                    },
+                    ArchetypeFieldReflection {
+                        name: "distortion_coefficients",
+                        display_name: "Distortion coefficients",
+                        component_type: "rerun.components.DistortionCoefficients".into(),
+                        docstring_md: "Distortion coefficients for the model selected by `distortion_model`.\n\nInterpretation depends on `distortion_model`. See [`datatypes.DistortionCoefficients`](https://rerun.io/docs/reference/types/datatypes/distortion_coefficients)\nfor the canonical coefficient order. Coefficients shorter than 12 floats should be\nzero-padded on the SDK side (see `Pinhole.from_opencv_calibration` in Python).\n\nAny update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.",
                         flags: ArchetypeFieldFlags::empty(),
                     },
                     ArchetypeFieldReflection {

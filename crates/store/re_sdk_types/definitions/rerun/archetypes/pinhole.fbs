@@ -76,6 +76,28 @@ table Pinhole (
   // Should it be reset when other transform properties are changed?
   camera_xyz: rerun.components.ViewCoordinates ("attr.rerun.component_optional", "attr.rerun.component_no_ui_edit",  nullable, order: 3000);
 
+  // --- Lens distortion ---
+
+  /// Lens distortion model to apply when rendering the camera's image.
+  ///
+  /// If specified together with `distortion_coefficients`, the viewer rectifies the
+  /// camera image into a virtual pinhole frame at draw time. If either field is missing
+  /// the camera is treated as an ideal pinhole.
+  ///
+  /// See also [components.DistortionModel] for the supported models.
+  ///
+  /// Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
+  distortion_model: rerun.components.DistortionModel ("attr.rerun.component_optional", "attr.rerun.component_no_ui_edit", nullable, order: 3100);
+
+  /// Distortion coefficients for the model selected by `distortion_model`.
+  ///
+  /// Interpretation depends on `distortion_model`. See [datatypes.DistortionCoefficients]
+  /// for the canonical coefficient order. Coefficients shorter than 12 floats should be
+  /// zero-padded on the SDK side (see `Pinhole.from_opencv_calibration` in Python).
+  ///
+  /// Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
+  distortion_coefficients: rerun.components.DistortionCoefficients ("attr.rerun.component_optional", "attr.rerun.component_no_ui_edit", nullable, order: 3200);
+
   // --- Topology ---
 
   /// The child frame this transform transforms from.

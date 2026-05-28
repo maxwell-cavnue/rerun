@@ -1,0 +1,16 @@
+namespace rerun.components;
+
+// ---
+
+/// Distortion coefficients describing how a real lens deviates from an ideal pinhole.
+///
+/// The semantic of each coefficient depends on the accompanying [components.DistortionModel].
+/// See [datatypes.DistortionCoefficients] for the coefficient layout.
+///
+/// Typically logged on the same entity as the [archetypes.Pinhole] archetype together
+/// with a [components.DistortionModel].
+struct DistortionCoefficients (
+  "attr.rust.derive": "Copy, PartialEq, PartialOrd"
+) {
+  coefficients: rerun.datatypes.DistortionCoefficients (order: 100);
+}

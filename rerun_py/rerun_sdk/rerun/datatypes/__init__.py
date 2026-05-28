@@ -23,6 +23,12 @@ from .class_description_map_elem import (
 )
 from .class_id import ClassId, ClassIdArrayLike, ClassIdBatch, ClassIdLike
 from .color_model import ColorModel, ColorModelArrayLike, ColorModelBatch, ColorModelLike
+from .distortion_coefficients import (
+    DistortionCoefficients,
+    DistortionCoefficientsArrayLike,
+    DistortionCoefficientsBatch,
+    DistortionCoefficientsLike,
+)
 from .dvec2d import DVec2D, DVec2DArrayLike, DVec2DBatch, DVec2DLike
 from .entity_path import EntityPath, EntityPathArrayLike, EntityPathBatch, EntityPathLike
 from .float32 import Float32, Float32ArrayLike, Float32Batch, Float32Like
@@ -131,6 +137,10 @@ __all__ = [
     "DVec2DArrayLike",
     "DVec2DBatch",
     "DVec2DLike",
+    "DistortionCoefficients",
+    "DistortionCoefficientsArrayLike",
+    "DistortionCoefficientsBatch",
+    "DistortionCoefficientsLike",
     "EntityPath",
     "EntityPathArrayLike",
     "EntityPathBatch",

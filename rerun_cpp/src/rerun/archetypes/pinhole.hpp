@@ -7,6 +7,8 @@
 #include "../component_batch.hpp"
 #include "../component_column.hpp"
 #include "../components/color.hpp"
+#include "../components/distortion_coefficients.hpp"
+#include "../components/distortion_model.hpp"
 #include "../components/image_plane_distance.hpp"
 #include "../components/pinhole_projection.hpp"
 #include "../components/radius.hpp"
@@ -138,6 +140,26 @@ namespace rerun::archetypes {
         /// but will be re-oriented to project along the forward axis of the `camera_xyz` argument.
         std::optional<ComponentBatch> camera_xyz;
 
+        /// Lens distortion model to apply when rendering the camera's image.
+        ///
+        /// If specified together with `distortion_coefficients`, the viewer rectifies the
+        /// camera image into a virtual pinhole frame at draw time. If either field is missing
+        /// the camera is treated as an ideal pinhole.
+        ///
+        /// See also `components::DistortionModel` for the supported models.
+        ///
+        /// Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
+        std::optional<ComponentBatch> distortion_model;
+
+        /// Distortion coefficients for the model selected by `distortion_model`.
+        ///
+        /// Interpretation depends on `distortion_model`. See `datatypes::DistortionCoefficients`
+        /// for the canonical coefficient order. Coefficients shorter than 12 floats should be
+        /// zero-padded on the SDK side (see `Pinhole.from_opencv_calibration` in Python).
+        ///
+        /// Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
+        std::optional<ComponentBatch> distortion_coefficients;
+
         /// The child frame this transform transforms from.
         ///
         /// The entity at which the transform relationship of any given child frame is specified mustn't change over time, but is allowed to be different for static time.
@@ -191,6 +213,16 @@ namespace rerun::archetypes {
         static constexpr auto Descriptor_camera_xyz = ComponentDescriptor(
             ArchetypeName, "Pinhole:camera_xyz",
             Loggable<rerun::components::ViewCoordinates>::ComponentType
+        );
+        /// `ComponentDescriptor` for the `distortion_model` field.
+        static constexpr auto Descriptor_distortion_model = ComponentDescriptor(
+            ArchetypeName, "Pinhole:distortion_model",
+            Loggable<rerun::components::DistortionModel>::ComponentType
+        );
+        /// `ComponentDescriptor` for the `distortion_coefficients` field.
+        static constexpr auto Descriptor_distortion_coefficients = ComponentDescriptor(
+            ArchetypeName, "Pinhole:distortion_coefficients",
+            Loggable<rerun::components::DistortionCoefficients>::ComponentType
         );
         /// `ComponentDescriptor` for the `child_frame` field.
         static constexpr auto Descriptor_child_frame = ComponentDescriptor(
@@ -277,10 +309,12 @@ namespace rerun::archetypes {
         Pinhole& operator=(Pinhole&& other) = default;
 
         explicit Pinhole(rerun::components::PinholeProjection _image_from_camera)
-            : image_from_camera(ComponentBatch::from_loggable(
-                                    std::move(_image_from_camera), Descriptor_image_from_camera
-              )
-                                    .value_or_throw()) {}
+            : image_from_camera(
+                  ComponentBatch::from_loggable(
+                      std::move(_image_from_camera), Descriptor_image_from_camera
+                  )
+                      .value_or_throw()
+              ) {}
 
         /// Update only some specific fields of a `Pinhole`.
         static Pinhole update_fields() {
@@ -335,7 +369,8 @@ namespace rerun::archetypes {
         ///
         /// This only makes sense when used in conjunction with `columns`. `with_resolution` should
         /// be used when logging a single row's worth of data.
-        Pinhole with_many_resolution(const Collection<rerun::components::Resolution>& _resolution
+        Pinhole with_many_resolution(
+            const Collection<rerun::components::Resolution>& _resolution
         ) && {
             resolution =
                 ComponentBatch::from_loggable(_resolution, Descriptor_resolution).value_or_throw();
@@ -384,6 +419,70 @@ namespace rerun::archetypes {
         ) && {
             camera_xyz =
                 ComponentBatch::from_loggable(_camera_xyz, Descriptor_camera_xyz).value_or_throw();
+            return std::move(*this);
+        }
+
+        /// Lens distortion model to apply when rendering the camera's image.
+        ///
+        /// If specified together with `distortion_coefficients`, the viewer rectifies the
+        /// camera image into a virtual pinhole frame at draw time. If either field is missing
+        /// the camera is treated as an ideal pinhole.
+        ///
+        /// See also `components::DistortionModel` for the supported models.
+        ///
+        /// Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
+        Pinhole with_distortion_model(
+            const rerun::components::DistortionModel& _distortion_model
+        ) && {
+            distortion_model =
+                ComponentBatch::from_loggable(_distortion_model, Descriptor_distortion_model)
+                    .value_or_throw();
+            return std::move(*this);
+        }
+
+        /// This method makes it possible to pack multiple `distortion_model` in a single component batch.
+        ///
+        /// This only makes sense when used in conjunction with `columns`. `with_distortion_model` should
+        /// be used when logging a single row's worth of data.
+        Pinhole with_many_distortion_model(
+            const Collection<rerun::components::DistortionModel>& _distortion_model
+        ) && {
+            distortion_model =
+                ComponentBatch::from_loggable(_distortion_model, Descriptor_distortion_model)
+                    .value_or_throw();
+            return std::move(*this);
+        }
+
+        /// Distortion coefficients for the model selected by `distortion_model`.
+        ///
+        /// Interpretation depends on `distortion_model`. See `datatypes::DistortionCoefficients`
+        /// for the canonical coefficient order. Coefficients shorter than 12 floats should be
+        /// zero-padded on the SDK side (see `Pinhole.from_opencv_calibration` in Python).
+        ///
+        /// Any update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.
+        Pinhole with_distortion_coefficients(
+            const rerun::components::DistortionCoefficients& _distortion_coefficients
+        ) && {
+            distortion_coefficients = ComponentBatch::from_loggable(
+                                          _distortion_coefficients,
+                                          Descriptor_distortion_coefficients
+            )
+                                          .value_or_throw();
+            return std::move(*this);
+        }
+
+        /// This method makes it possible to pack multiple `distortion_coefficients` in a single component batch.
+        ///
+        /// This only makes sense when used in conjunction with `columns`. `with_distortion_coefficients` should
+        /// be used when logging a single row's worth of data.
+        Pinhole with_many_distortion_coefficients(
+            const Collection<rerun::components::DistortionCoefficients>& _distortion_coefficients
+        ) && {
+            distortion_coefficients = ComponentBatch::from_loggable(
+                                          _distortion_coefficients,
+                                          Descriptor_distortion_coefficients
+            )
+                                          .value_or_throw();
             return std::move(*this);
         }
 
