@@ -439,8 +439,8 @@ pub fn query_and_resolve_pinhole_projection_at_entity(
         .and_then(|v| v.ok());
 
     // Distortion is fully optional. If both model and coefficients are present we resolve
-    // them; if only one is present we leave the model as `Invalid` and the coefficients as
-    // `None` (consumers warn_once and fall back to ideal pinhole — see plan).
+    // them; if only one is present we warn_once and treat the camera as an ideal pinhole
+    // (setting both back to `None`). Consumers downstream only need to check one of the two.
     let distortion_model_raw = chunk
         .component_mono::<components::DistortionModel>(identifier_distortion_model, row_index)
         .and_then(|v| v.ok());

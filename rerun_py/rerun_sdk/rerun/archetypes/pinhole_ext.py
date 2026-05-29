@@ -206,9 +206,15 @@ class PinholeExt:
                 if fov_y is not None or aspect_ratio is not None:
                     _send_warning_or_raise("Both image_from_camera and fov_y or aspect_ratio set", 1)
 
-            # Normalise distortion parameters: zero-pad shorter coefficient arrays into the
-            # canonical 12-slot OpenCV layout, and infer the model when only coefficients
-            # are provided.
+            # Normalise distortion parameters: coerce string aliases to the enum, zero-pad
+            # shorter coefficient arrays into the canonical 12-slot OpenCV layout, and infer
+            # the model when only coefficients are provided.
+            #
+            # We must coerce strings here (not rely on the attrs converter on the field)
+            # because friendly aliases like "plumb_bob", "rational_polynomial", "equidistant"
+            # are not recognised by the generated `DistortionModel.auto()` converter.
+            if distortion_model is not None:
+                distortion_model = self._coerce_distortion_model(distortion_model)
             if distortion_coefficients is not None:
                 arr = np.asarray(distortion_coefficients, dtype=np.float32).flatten()
                 n = arr.size
@@ -221,7 +227,7 @@ class PinholeExt:
                         f"distortion_coefficients must have 4, 5, 8, or 12 elements (got {n}).",
                     )
                 padded = np.zeros(12, dtype=np.float32)
-                if n == 4 and (distortion_model is None or self._coerce_distortion_model(distortion_model) == DistortionModel.KannalaBrandt):
+                if n == 4 and (distortion_model is None or distortion_model == DistortionModel.KannalaBrandt):
                     # Kannala-Brandt fisheye lives in the first 4 slots
                     padded[:4] = arr
                     if distortion_model is None:
@@ -260,7 +266,16 @@ class PinholeExt:
 
     @staticmethod
     def _coerce_distortion_model(model: DistortionModelLike | str) -> DistortionModel:
-        """Map a string alias (e.g. ``"opencv_rational_polynomial"``) to a [`DistortionModel`][rerun.components.DistortionModel] value."""
+        """
+        Map any DistortionModel-like input to a [`DistortionModel`][rerun.components.DistortionModel] value.
+
+        Accepts the canonical variant names handled by `DistortionModel.auto` (e.g.
+        ``"OpenCvRationalPolynomial"``, ``"KannalaBrandt"``, lowercase forms), and adds
+        friendly aliases that match ROS and OpenCV terminology (``"plumb_bob"``,
+        ``"rational_polynomial"``, ``"equidistant"``, ``"fisheye"``, etc.).
+        """
+        if isinstance(model, DistortionModel):
+            return model
         if isinstance(model, str):
             aliases = {
                 "opencv_rational_polynomial": DistortionModel.OpenCvRationalPolynomial,
@@ -272,12 +287,18 @@ class PinholeExt:
                 "equidistant": DistortionModel.KannalaBrandt,
             }
             key = model.lower()
-            if key not in aliases:
+            if key in aliases:
+                return aliases[key]
+            # Fall back to the generated converter for variant-name forms
+            # ("OpenCvRationalPolynomial", "kannalabrandt", etc.).
+            try:
+                return DistortionModel.auto(model)
+            except ValueError as err:
                 raise ValueError(
-                    f"Unknown distortion model {model!r}. Expected one of: {sorted(aliases.keys())}.",
-                )
-            return aliases[key]
-        return DistortionModel(model)  # type: ignore[arg-type]
+                    f"Unknown distortion model {model!r}. "
+                    f"Expected one of: {sorted(aliases.keys())} or a {DistortionModel.__name__} variant name.",
+                ) from err
+        return DistortionModel.auto(model)  # int
 
     @classmethod
     def from_opencv_calibration(
