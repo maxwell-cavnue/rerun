@@ -13,7 +13,7 @@ use re_viewer_context::{
 };
 
 use crate::PickableTexturedRect;
-use crate::contexts::SpatialSceneVisualizerInstructionContext;
+use crate::contexts::{SpatialSceneVisualizerInstructionContext, TransformTreeContext};
 use crate::visualizers::SpatialViewVisualizerData;
 use crate::visualizers::entity_iterator::process_archetype;
 use crate::visualizers::video::{
@@ -55,6 +55,8 @@ impl VisualizerSystem for VideoFrameReferenceVisualizer {
 
         let mut data = SpatialViewVisualizerData::default();
         let output = VisualizerExecutionOutput::default();
+
+        let transforms = context_systems.get::<TransformTreeContext>(&output)?;
 
         process_archetype::<VideoFrameReference, _, _>(
             ctx,
@@ -107,6 +109,7 @@ impl VisualizerSystem for VideoFrameReferenceVisualizer {
                                 )
                             }),
                         entity_path,
+                        transforms,
                     );
                 }
 
@@ -124,6 +127,7 @@ impl VisualizerSystem for VideoFrameReferenceVisualizer {
 }
 
 impl VideoFrameReferenceVisualizer {
+    #[allow(clippy::too_many_arguments)]
     fn process_video_frame(
         data: &mut SpatialViewVisualizerData,
         ctx: &re_viewer_context::QueryContext<'_>,
@@ -132,8 +136,14 @@ impl VideoFrameReferenceVisualizer {
         video_references: Option<Vec<re_sdk_types::ArrowString>>,
         opacity: Opacity,
         entity_path: &EntityPath,
+        transforms: &TransformTreeContext,
     ) {
         re_tracing::profile_function!();
+
+        // If the video is shown under a pinhole with lens distortion, rectify it.
+        let distortion_source = transforms
+            .pinhole_tree_root_info(spatial_ctx.transform_info.tree_root())
+            .map(|info| &info.pinhole_projection);
 
         let player_stream_id = video_stream_id(
             entity_path,
@@ -176,6 +186,7 @@ impl VideoFrameReferenceVisualizer {
                         format!("No video asset at {video_reference:?}"),
                         VideoPlaybackIssueSeverity::Informational,
                     )),
+                    None,
                     None,
                     None,
                 );
@@ -229,6 +240,7 @@ impl VideoFrameReferenceVisualizer {
                         frame_output.error.map(VideoPlaybackIssue::from),
                         None,
                         bit_depth,
+                        distortion_source,
                     );
                 }
                 Err(err) => {
@@ -245,6 +257,7 @@ impl VideoFrameReferenceVisualizer {
                             err.to_string(),
                             VideoPlaybackIssueSeverity::Error,
                         )),
+                        None,
                         None,
                         None,
                     );

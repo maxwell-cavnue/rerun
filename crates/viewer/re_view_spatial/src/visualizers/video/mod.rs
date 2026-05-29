@@ -29,7 +29,8 @@ use crate::contexts::EntityDepthOffsets;
 use crate::view_kind::SpatialViewKind;
 use crate::visualizers::DepthImageProcessResult;
 use crate::visualizers::utilities::{
-    spatial_view_kind_from_view_class, transform_info_for_archetype_or_report_error,
+    rectify_colormapped_texture_if_distorted, spatial_view_kind_from_view_class,
+    transform_info_for_archetype_or_report_error,
 };
 use crate::{PickableRectSourceData, PickableTexturedRect, SpatialView2D, TransformTreeContext};
 
@@ -289,6 +290,7 @@ fn execute_video_stream_like(
                     Some(VideoPlaybackIssue::custom(description, severity)),
                     None,
                     None,
+                    None,
                 );
                 continue;
             }
@@ -445,6 +447,11 @@ fn execute_video_stream_like(
         };
 
         if !rendered_as_depth_cloud {
+            // If the video is shown under a pinhole with lens distortion, rectify it.
+            let distortion_source = transforms
+                .pinhole_tree_root_info(transform_info.tree_root())
+                .map(|info| &info.pinhole_projection);
+
             show_video_frame(
                 ctx.view_context,
                 ctx.data,
@@ -461,6 +468,7 @@ fn execute_video_stream_like(
                 frame_output.error.map(VideoPlaybackIssue::from),
                 depth_config.as_ref(),
                 bit_depth,
+                distortion_source,
             );
 
             if ctx.context_systems.view_class_identifier == SpatialView2D::identifier() {
@@ -567,6 +575,7 @@ impl From<VideoPlayerError> for VideoPlaybackIssue {
 /// - Only `frame`: renders the frame texture.
 /// - Only `issue`: shows the error/loading overlay.
 /// - Both `Some`: renders the frame with the error overlaid on top.
+#[allow(clippy::too_many_arguments)]
 fn show_video_frame(
     ctx: &ViewContext<'_>,
     visualizer_data: &mut SpatialViewVisualizerData,
@@ -579,6 +588,8 @@ fn show_video_frame(
     issue: Option<VideoPlaybackIssue>,
     depth_config: Option<&DepthTextureConfig>,
     bit_depth: Option<u8>,
+    // The pinhole this video is shown under, if any. Used to rectify lens distortion.
+    distortion_source: Option<&re_tf::ResolvedPinholeProjection>,
 ) {
     let show_frame = issue.as_ref().map(|issue| issue.show_frame).unwrap_or(true);
     if !show_frame {
@@ -645,15 +656,27 @@ fn show_video_frame(
                 issue.is_none() && !show_loading_indicator,
             );
             depth_offset = frame.depth_offset;
+            let colormapped_texture = if let Some(config) = depth_config {
+                config.to_colormapped_texture(texture)
+            } else {
+                let colormapped = renderer::ColormappedTexture::from_video_frame(texture, bit_depth);
+                // Rectify lens distortion for plain color video shown under a distorted pinhole.
+                if let Some(resolved_pinhole) = distortion_source {
+                    rectify_colormapped_texture_if_distorted(
+                        ctx.render_ctx(),
+                        entity_path,
+                        resolved_pinhole,
+                        colormapped,
+                    )
+                } else {
+                    colormapped
+                }
+            };
             let textured_rect = renderer::TexturedRect {
                 top_left_corner_position,
                 extent_u,
                 extent_v,
-                colormapped_texture: if let Some(config) = depth_config {
-                    config.to_colormapped_texture(texture)
-                } else {
-                    renderer::ColormappedTexture::from_video_frame(texture, bit_depth)
-                },
+                colormapped_texture,
                 options: renderer::RectangleOptions {
                     texture_filter_magnification: renderer::TextureFilterMag::Nearest,
                     texture_filter_minification: renderer::TextureFilterMin::Linear,
