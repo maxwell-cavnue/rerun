@@ -184,8 +184,7 @@ namespace rerun::archetypes {
         static Ellipses2D clear_fields();
 
         /// All half-extents (semi-axes) that make up the batch of ellipses.
-        Ellipses2D with_half_sizes(
-            const Collection<rerun::components::HalfSize2D>& _half_sizes
+        Ellipses2D with_half_sizes(const Collection<rerun::components::HalfSize2D>& _half_sizes
         ) && {
             half_sizes =
                 ComponentBatch::from_loggable(_half_sizes, Descriptor_half_sizes).value_or_throw();
@@ -256,8 +255,7 @@ namespace rerun::archetypes {
         ///
         /// This only makes sense when used in conjunction with `columns`. `with_draw_order` should
         /// be used when logging a single row's worth of data.
-        Ellipses2D with_many_draw_order(
-            const Collection<rerun::components::DrawOrder>& _draw_order
+        Ellipses2D with_many_draw_order(const Collection<rerun::components::DrawOrder>& _draw_order
         ) && {
             draw_order =
                 ComponentBatch::from_loggable(_draw_order, Descriptor_draw_order).value_or_throw();
@@ -301,8 +299,7 @@ namespace rerun {
     template <>
     struct AsComponents<archetypes::Ellipses2D> {
         /// Serialize all set component batches.
-        static Result<Collection<ComponentBatch>> as_batches(
-            const archetypes::Ellipses2D& archetype
+        static Result<Collection<ComponentBatch>> as_batches(const archetypes::Ellipses2D& archetype
         );
     };
 } // namespace rerun
