@@ -1,3 +1,9 @@
+// The CPU forward/inverse functions are the canonical mirror of the GPU `rectify.wgsl`
+// math. They are validated by the unit tests below against the user's real lens, and are
+// consumed by the CPU-side picking and depth-cloud-bbox paths in a later phase. Until those
+// land they have no non-test caller, hence the allow.
+#![allow(dead_code)]
+
 //! OpenCV-compatible lens-distortion math.
 //!
 //! Two distortion models are supported, sharing a single 12-float coefficient layout:

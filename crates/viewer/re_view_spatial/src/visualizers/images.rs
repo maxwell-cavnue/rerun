@@ -10,7 +10,8 @@ use re_viewer_context::{
 
 use super::SpatialViewVisualizerData;
 use super::entity_iterator::process_archetype;
-use crate::contexts::SpatialSceneVisualizerInstructionContext;
+use crate::contexts::{SpatialSceneVisualizerInstructionContext, TransformTreeContext};
+use crate::visualizers::utilities::rectify_colormapped_texture_if_distorted;
 use crate::visualizers::{first_copied, textured_rect_from_image};
 use crate::{PickableRectSourceData, PickableTexturedRect};
 
@@ -56,6 +57,8 @@ impl VisualizerSystem for ImageVisualizer {
         let mut data = SpatialViewVisualizerData::default();
         let output = VisualizerExecutionOutput::default();
 
+        let transforms = context_systems.get::<TransformTreeContext>(&output)?;
+
         process_archetype::<Image, _, _>(
             ctx,
             view_query,
@@ -63,7 +66,7 @@ impl VisualizerSystem for ImageVisualizer {
             &output,
             self,
             |ctx, spatial_ctx, results| {
-                Self::process_image(&mut data, ctx, results, spatial_ctx);
+                Self::process_image(&mut data, ctx, results, spatial_ctx, transforms);
                 Ok(())
             },
         )?;
@@ -83,6 +86,7 @@ impl ImageVisualizer {
         ctx: &QueryContext<'_>,
         results: &re_view::VisualizerInstructionQueryResults<'_>,
         spatial_ctx: &SpatialSceneVisualizerInstructionContext<'_>,
+        transforms: &TransformTreeContext,
     ) {
         re_tracing::profile_function!();
 
@@ -149,7 +153,21 @@ impl ImageVisualizer {
                 magnification_filter,
                 Image::name(),
             ) {
-                Ok(textured_rect) => {
+                Ok(mut textured_rect) => {
+                    // If this image lives under a pinhole with lens distortion, rectify it
+                    // into a virtual-pinhole image so 3D overlays line up with image content.
+                    let tree_root_frame = spatial_ctx.transform_info.tree_root();
+                    if let Some(pinhole_tree_root_info) =
+                        transforms.pinhole_tree_root_info(tree_root_frame)
+                    {
+                        textured_rect.colormapped_texture = rectify_colormapped_texture_if_distorted(
+                            ctx.viewer_ctx().render_ctx(),
+                            entity_path,
+                            &pinhole_tree_root_info.pinhole_projection,
+                            textured_rect.colormapped_texture,
+                        );
+                    }
+
                     data.add_pickable_rect(
                         PickableTexturedRect {
                             ent_path: entity_path.clone(),

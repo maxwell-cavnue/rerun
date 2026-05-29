@@ -16,7 +16,6 @@
 // MIRROR: pinhole_distortion.rs (CPU forward/inverse) — keep in sync.
 
 #import <./screen_triangle_vertex.wgsl>
-#import <./types.wgsl>
 
 // Keep in sync with `RectifyUniformBuffer` in `rectify.rs`.
 const DISTORTION_MODEL_NONE: u32 = 0u;
