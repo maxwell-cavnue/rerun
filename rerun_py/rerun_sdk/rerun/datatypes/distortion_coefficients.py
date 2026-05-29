@@ -20,6 +20,7 @@ from .._converters import (
     to_np_float32,
 )
 from .._numpy_compatibility import asarray
+from .distortion_coefficients_ext import DistortionCoefficientsExt
 
 __all__ = [
     "DistortionCoefficients",
@@ -30,7 +31,7 @@ __all__ = [
 
 
 @define(init=False)
-class DistortionCoefficients:
+class DistortionCoefficients(DistortionCoefficientsExt):
     """
     **Datatype**: Lens distortion coefficients in OpenCV order.
 
@@ -104,6 +105,4 @@ class DistortionCoefficientsBatch(BaseBatch[DistortionCoefficientsArrayLike]):
 
     @staticmethod
     def _native_to_pa_array(data: DistortionCoefficientsArrayLike, data_type: pa.DataType) -> pa.Array:
-        raise NotImplementedError(
-            "Arrow serialization of DistortionCoefficients not implemented: We lack codegen for arrow-serialization of general structs"
-        )  # You need to implement native_to_pa_array_override in distortion_coefficients_ext.py
+        return DistortionCoefficientsExt.native_to_pa_array_override(data, data_type)
