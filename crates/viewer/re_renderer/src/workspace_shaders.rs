@@ -128,6 +128,12 @@ pub fn init() {
     }
 
     {
+        let virtpath = Path::new("shader/rectify.wgsl");
+        let content = include_str!("../shader/rectify.wgsl").into();
+        fs.create_file(virtpath, content).unwrap();
+    }
+
+    {
         let virtpath = Path::new("shader/screen_triangle.wgsl");
         let content = include_str!("../shader/screen_triangle.wgsl").into();
         fs.create_file(virtpath, content).unwrap();

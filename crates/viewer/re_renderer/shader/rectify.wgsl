@@ -47,13 +47,15 @@ struct RectifyUniformBuffer {
     _padding: u32,
 };
 
-@group(1) @binding(0)
+// This pass does not use the global bindings (no camera/frame uniforms needed),
+// so our single bind group lives at group 0 — same convention as the YUV converter.
+@group(0) @binding(0)
 var<uniform> rectify_info: RectifyUniformBuffer;
 
-@group(1) @binding(1)
+@group(0) @binding(1)
 var source_texture: texture_2d<f32>;
 
-@group(1) @binding(2)
+@group(0) @binding(2)
 var source_sampler: sampler;
 
 // OpenCV "rational polynomial + tangential + thin prism" forward distortion.
